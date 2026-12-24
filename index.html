@@ -135,6 +135,10 @@
   .ogg { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--carta); border: 1px solid var(--linea); border-radius: var(--r); }
   .ogg .t { flex: 1; min-width: 0; } .ogg .t b { font-weight: 600; } .ogg .t small { display: block; color: var(--muto); font-size: 12.5px; } .ogg .q { font-weight: 700; font-size: 16px; min-width: 30px; text-align: right; }
   .ogg.finito { opacity: .5; }
+  /* bersaglio */
+  #mira { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; margin-bottom: 8px; border: 1px solid #e0525a; border-radius: var(--r); background: #2a1412; font-weight: 600; } #mira[hidden] { display: none; }
+  #mira span { flex: 1; min-width: 0; } #mira small { display: block; color: #d9a9a2; font-weight: 500; } #mira button { min-height: 44px; padding: 4px 14px; border-radius: 10px; border: 1px solid var(--linea); background: #17120c; color: inherit; }
+  .bersagli { display: grid; gap: 8px; } .bersagli button { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 52px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--linea); background: #1c1610; color: inherit; font-size: 16px; font-weight: 600; text-align: left; } .bersagli button small { color: var(--muto); font-weight: 500; white-space: nowrap; } .bersagli button:disabled { opacity: .45; } .bersagli .scelto { border-color: #e0525a; }
   /* mappa */
   #mappa-piani { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; } #mappa-piani[hidden], #mappa-legenda[hidden] { display: none; }
   #mappa-piani button { flex: 1 1 auto; min-height: 44px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--linea); background: #17120c; color: var(--muto); font: 600 14px Inter, sans-serif; }
@@ -263,6 +267,7 @@
     <div class="pagina" id="pag-gioco">
       <div class="risorse" id="risorse"></div>
       <div class="condizioni" id="condizioni"></div>
+      <div id="mira" hidden><span id="mira-t"></span><button type="button" id="mira-via" aria-label="Togli il bersaglio">✕</button></div>
       <div class="abilita" id="abilita"></div>
       <div class="pad" id="pad"><div class="medaglione" id="medaglione" role="application" aria-label="Joystick: trascina per muovere il personaggio">
         <div class="rosa" aria-hidden="true"><span class="n">avanti</span><span class="s">indietro</span><span class="o">sinistra</span><span class="e">destra</span></div>
@@ -294,7 +299,8 @@
     <div class="pagina" id="pag-mappa" hidden>
       <div class="titoletto">Mappa del tavolo <span class="poi" id="mappa-scena"></span></div>
       <div id="mappa-piani" role="group" aria-label="Piano da mostrare" hidden></div>
-      <canvas id="mappa" width="640" height="640" aria-label="Mini-mappa: tu, gli altri PG, i PNG visibili e gli altri piani del luogo"></canvas>
+      <canvas id="mappa" width="640" height="640" aria-label="Mini-mappa: tu, gli altri PG, i nemici visibili e gli altri piani del luogo. Tocca un nemico per sceglierlo come bersaglio."></canvas>
+      <div class="aiuto" id="mappa-aiuto" hidden>Tocca un nemico per sceglierlo come bersaglio.</div>
       <div id="mappa-legenda" hidden><span class="su">▲ c’è un piano sopra</span><span class="giu">▼ c’è un piano sotto</span></div>
       <div class="riga-azioni"><button type="button" class="secondario" id="zoom-meno">− Allarga</button><button type="button" class="secondario" id="zoom-piu">+ Avvicina</button></div>
     </div>
@@ -827,10 +833,11 @@
       return;
     }
     if (topic === base + '/tavolo') { tavolo = d; ls.set(K_TAV, d); disegnaScelta(); controllaProprieta(); disegnaRiflettore(); disegnaStoriaDadi(); masterAuto(); return; }
-    if (topic === base + '/mappa') { mappa = d; disegnaMappa(); return; }
+    if (topic === base + '/mappa') { mappa = d; controllaBersaglio(); disegnaMappa(); return; }
     if (pc && topic === base + '/pg/' + pc + '/stato') {
       scheda = d; coda.filter(v => v.pc === pc).forEach(v => applicaLocale(v.c));   // le modifiche in coda restano visibili
       ls.set('dh_scheda_' + stanza + '_' + pc, d); disegna(); statoUI();
+      if (d.avviso && d.avviso.id > avvisoVisto) { if (Date.now() - d.avviso.id < 15000) { avvisa('⚠️ ' + d.avviso.t); vibra([40, 40, 40]); } avvisoVisto = d.avviso.id; }
       if (APP && !servizioAvviato) { servizioAvviato = true; nativo('servizio', d.nome || '', true); }
       return;
     }
@@ -1053,11 +1060,35 @@
       } else {
         const b = document.createElement('button'); b.type = 'button'; b.textContent = a.label; if (a.attivo) b.className = 'attivo';
         if (!alTavolo()) b.classList.add('spenta');
-        b.onclick = () => { if (!alTavolo()) { avvisa('Le abilità funzionano quando il GM attiva i telecomandi'); return; } invia({ tipo: 'abilita', id: a.id }); vibra(20); };
+        if (a.bersaglio && bers && nemicoDi(bers)) b.textContent = a.label + ' 🎯';
+        b.onclick = () => { if (!alTavolo()) { avvisa('Le abilità funzionano quando il GM attiva i telecomandi'); return; } usaAbilita(a); };
         ab.appendChild(b);
       }
     });
     disegnaScheda(d, perm); disegnaCarte(d, perm); disegnaZaino(d, perm);
+  }
+  // ---------- bersaglio: i nemici hanno un nome e un numero, si scelgono dalla mappa o dall'elenco dell'abilità ----------
+  // Serve un tavolo che manda gli id dei nemici (il nuovo VTT). Con la v0.124 non arrivano e tutto resta com'era.
+  let bers = null, avvisoVisto = 0;
+  const META = 26.4, FASCE = [[2.4, 'Mischia'], [5, 'Molto vicino'], [11, 'Vicino'], [17.6, 'Lontano'], [Infinity, 'Molto lontano']];   // come il VTT: unità del tavolo
+  const nemici = () => { const io = ((mappa && mappa.pg) || []).find(p => p.id === pc) || { x: 0, z: 0 }; return ((mappa && mappa.png) || []).filter(n => n.id && !n.k).map(n => { const d = Math.hypot(n.x - io.x, n.z - io.z) * META; return Object.assign({ d, fascia: FASCE.find(f => d <= f[0])[1] }, n); }).sort((a, b) => a.d - b.d); };
+  const nemicoDi = id => nemici().find(n => n.id === id) || null;
+  function mira(id) { bers = id; if (alTavolo()) invia({ tipo: 'mira', bers: id || '' }); vibra(15); disegnaMira(); disegna(); disegnaMappa(); }
+  let nBers = null;
+  function controllaBersaglio() {   // il bersaglio è caduto o non si vede più
+    if (bers && !nemicoDi(bers)) { const n = nBers; bers = null; if (alTavolo()) invia({ tipo: 'mira', bers: '' }); avvisa('🎯 ' + (n || 'Il bersaglio') + ' non è più un bersaglio'); disegna(); }
+    disegnaMira();
+  }
+  function disegnaMira() { const n = bers && nemicoDi(bers), el = $('mira'); el.hidden = !n; if (!n) return; nBers = n.n; $('mira-t').innerHTML = '🎯 ' + esc(n.n) + '<small>' + esc(n.fascia) + '</small>'; }
+  $('mira-via').onclick = () => mira(null);
+  function usaAbilita(a) {
+    const l = a.bersaglio ? nemici() : [], lancia = id => { invia(id ? { tipo: 'abilita', id: a.id, bers: id } : { tipo: 'abilita', id: a.id }); vibra(20); };
+    if (!l.length) { lancia(null); return; }                                    // senza nemici (o con la v0.124) parte davanti a sé, come prima
+    const fuori = n => a.portata && n.d > a.portata * META + 0.05, scelto = bers && l.find(n => n.id === bers);
+    if (scelto && !fuori(scelto)) { lancia(scelto.id); return; }
+    apriFoglio('<h2>🎯 ' + esc(a.label) + ': su chi?</h2><div class="bersagli">' + l.map(n => '<button type="button" data-id="' + esc(n.id) + '"' + (fuori(n) ? ' disabled' : '') + '><span>' + esc(n.n) + '</span><small>' + (fuori(n) ? 'fuori portata' : esc(n.fascia)) + '</small></button>').join('') + '</div><button type="button" class="secondario" id="bers-annulla">Annulla</button>');
+    $('foglio').querySelectorAll('[data-id]').forEach(b => { b.onclick = () => { const id = b.dataset.id; chiudiFoglio(); if (!nemicoDi(id)) { avvisa('Quel nemico non è più in vista'); return; } mira(id); lancia(id); }; });
+    $('bers-annulla').onclick = chiudiFoglio;
   }
   const CAMPI = [['evasion', 'Evasione'], ['proficiency', 'Competenza'], ['tMaj', 'Soglia Maggiore'], ['tSev', 'Soglia Grave'], ['hpMax', 'PF massimi'], ['stressMax', 'Stress massimo'], ['hopeMax', 'Speranza massima'], ['armorMax', 'Armatura (slot)']];
   const LIMITI = { hpMax: [1, 30], stressMax: [1, 20], hopeMax: [1, 12], armorMax: [0, 12], evasion: [0, 40], tMaj: [1, 99], tSev: [1, 199], proficiency: [1, 6] };
@@ -1218,7 +1249,7 @@
   $('posta-btn').onclick = mostraPosta;
 
   // ---------- mini-mappa: centrata su di te, girata come la telecamera del tavolo (in alto = avanti del joystick) ----------
-  let zoom = ls.get('dh_tel_zoom', 3);
+  let zoom = ls.get('dh_tel_zoom', 3), puntiNemici = [];
   // Luoghi a più piani: il tavolo manda i pavimenti di tutti i piani scoperti con la loro altezza. Si vede il proprio piano
   // (o quello scelto coi pulsanti) e, tratteggiate, le zone che stanno sopra (oro) e sotto (azzurro).
   let pianoVisto = null, pianiFirma = '';
@@ -1273,13 +1304,24 @@
       });
     }
     const altrove = y => vicino(y) ? '' : pianoVicino(piani, y || 0) > kp ? '▲ ' : '▼ ';
-    (mappa.png || []).forEach(n => { const q = P(n.x, n.z); g.globalAlpha = altrove(n.y) ? 0.4 : 1; g.fillStyle = n.k ? '#5a2a2a' : '#e0525a'; g.beginPath(); g.arc(q[0], q[1], 9, 0, 7); g.fill(); g.globalAlpha = 1; });
+    puntiNemici = []; const scritte = [], conId = (mappa.png || []).some(n => n.id && !n.k); $('mappa-aiuto').hidden = !conId;
+    (mappa.png || []).forEach(n => { const q = P(n.x, n.z), via = altrove(n.y), mirato = n.id && n.id === bers; g.globalAlpha = via ? 0.4 : 1; g.fillStyle = n.k ? '#5a2a2a' : '#e0525a'; g.beginPath(); g.arc(q[0], q[1], n.id ? 13 : 9, 0, 7); g.fill();
+      if (mirato) { g.strokeStyle = '#ffe08a'; g.lineWidth = 4; g.beginPath(); g.arc(q[0], q[1], 21, 0, 7); [0, 1, 2, 3].forEach(k => { const a = k * Math.PI / 2; g.moveTo(q[0] + Math.cos(a) * 16, q[1] + Math.sin(a) * 16); g.lineTo(q[0] + Math.cos(a) * 29, q[1] + Math.sin(a) * 29); }); g.stroke(); }
+      if (n.id && q[0] > -20 && q[0] < W + 20 && q[1] > -20 && q[1] < W + 20) { if (!n.k) puntiNemici.push([q[0], q[1], n.id]); scritte.push([q[0], q[1] + (mirato ? 44 : 34), via + n.n, n.k, mirato]); }
+      g.globalAlpha = 1; });
     (mappa.pg || []).forEach(p => { const q = P(p.x, p.z), mio = p.id === pc, dove = altrove(p.y); g.globalAlpha = dove ? 0.55 : 1;
       g.fillStyle = p.c; g.beginPath(); g.arc(q[0], q[1], mio ? 15 : 11, 0, 7); g.fill(); g.lineWidth = mio ? 4 : 2; g.strokeStyle = mio ? '#fff' : '#000'; g.stroke();
       g.fillStyle = '#f2e4c4'; g.font = '600 22px Inter, sans-serif'; g.textAlign = 'center'; g.fillText(dove + (mio ? 'Tu' : (p.n || '').split(' ')[0]), q[0], q[1] - 20); g.globalAlpha = 1; });
+    // i nomi dei nemici per ultimi e senza accavallarsi: servono per dire "Guardia 2"
+    const poste = []; g.font = '600 20px Inter, sans-serif'; g.textAlign = 'center'; scritte.sort((a, b) => (b[4] ? 1 : 0) - (a[4] ? 1 : 0) || a[1] - b[1]).forEach(([x, y, t, k, mirato]) => { const w = g.measureText(t).width / 2 + 7; while (poste.some(p => Math.abs(p[0] - x) < p[2] + w && Math.abs(p[1] - y) < 25)) y += 25; poste.push([x, y, w]); g.globalAlpha = k ? 0.55 : 1; g.fillStyle = 'rgba(12,10,8,.85)'; g.fillRect(x - w, y - 17, w * 2, 24); g.fillStyle = mirato ? '#ffe08a' : '#ffc9c4'; g.fillText(t, x, y + 1); g.globalAlpha = 1; });
     g.fillStyle = '#a8987a'; g.font = '600 20px Inter, sans-serif'; g.textAlign = 'center'; g.fillText('▲ avanti', W / 2, 26);
     $('mappa-scena').textContent = scheda ? scheda.scena || '' : '';
   }
+  $('mappa').addEventListener('click', e => {   // il nemico più vicino al dito, se il dito è vicino
+    const r = e.currentTarget.getBoundingClientRect(), k = e.currentTarget.width / r.width, x = (e.clientX - r.left) * k, y = (e.clientY - r.top) * k; let m = null, d0 = 30 * k;
+    puntiNemici.forEach(p => { const d = Math.hypot(p[0] - x, p[1] - y); if (d < d0) { d0 = d; m = p[2]; } });
+    if (m) mira(m === bers ? null : m);
+  });
   $('zoom-piu').onclick = () => { zoom = Math.min(12, zoom * 1.5); ls.set('dh_tel_zoom', zoom); disegnaMappa(); };
   $('zoom-meno').onclick = () => { zoom = Math.max(1, zoom / 1.5); ls.set('dh_tel_zoom', zoom); disegnaMappa(); };
 
