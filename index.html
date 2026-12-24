@@ -136,6 +136,10 @@
   .ogg .t { flex: 1; min-width: 0; } .ogg .t b { font-weight: 600; } .ogg .t small { display: block; color: var(--muto); font-size: 12.5px; } .ogg .q { font-weight: 700; font-size: 16px; min-width: 30px; text-align: right; }
   .ogg.finito { opacity: .5; }
   /* mappa */
+  #mappa-piani { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; } #mappa-piani[hidden], #mappa-legenda[hidden] { display: none; }
+  #mappa-piani button { flex: 1 1 auto; min-height: 44px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--linea); background: #17120c; color: var(--muto); font: 600 14px Inter, sans-serif; }
+  #mappa-piani button.attivo { background: #d4af37; color: #1a1208; border-color: #d4af37; }
+  #mappa-legenda { display: flex; justify-content: center; gap: 16px; margin-top: 6px; font-size: 13px; } #mappa-legenda .su { color: #ffd98a; } #mappa-legenda .giu { color: #a8d8ff; }
   #mappa { display: block; width: 100%; aspect-ratio: 1; border-radius: var(--r); background: #0b0907; touch-action: manipulation; }
   /* fogli dal basso: menu, editor, messaggi */
   .velo { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.72); display: flex; align-items: flex-end; justify-content: center; }
@@ -289,7 +293,9 @@
     <div class="pagina" id="pag-zaino" hidden></div>
     <div class="pagina" id="pag-mappa" hidden>
       <div class="titoletto">Mappa del tavolo <span class="poi" id="mappa-scena"></span></div>
-      <canvas id="mappa" width="640" height="640" aria-label="Mini-mappa: tu, gli altri PG e i PNG visibili"></canvas>
+      <div id="mappa-piani" role="group" aria-label="Piano da mostrare" hidden></div>
+      <canvas id="mappa" width="640" height="640" aria-label="Mini-mappa: tu, gli altri PG, i PNG visibili e gli altri piani del luogo"></canvas>
+      <div id="mappa-legenda" hidden><span class="su">▲ c’è un piano sopra</span><span class="giu">▼ c’è un piano sotto</span></div>
       <div class="riga-azioni"><button type="button" class="secondario" id="zoom-meno">− Allarga</button><button type="button" class="secondario" id="zoom-piu">+ Avvicina</button></div>
     </div>
   </main>
@@ -1213,21 +1219,64 @@
 
   // ---------- mini-mappa: centrata su di te, girata come la telecamera del tavolo (in alto = avanti del joystick) ----------
   let zoom = ls.get('dh_tel_zoom', 3);
+  // Luoghi a più piani: il tavolo manda i pavimenti di tutti i piani scoperti con la loro altezza. Si vede il proprio piano
+  // (o quello scelto coi pulsanti) e, tratteggiate, le zone che stanno sopra (oro) e sotto (azzurro).
+  let pianoVisto = null, pianiFirma = '';
+  const quota = y => Math.abs(y) < 0.6 ? 'Terra' : (y > 0 ? '+' : '−') + Math.abs(y).toFixed(1).replace('.', ',').replace(',0', '') + ' m';
+  function pianiMappa() {
+    const area = new Map(); (mappa.pav || []).forEach(r => { const y = Math.round((r[4] || 0) * 10) / 10; area.set(y, (area.get(y) || 0) + (r[1] - r[0]) * (r[3] - r[2])); });
+    const b = Math.round((mappa.base || 0) * 10) / 10; if (b > -90) area.set(b, (area.get(b) || 0) + 0.02);
+    (mappa.pg || []).forEach(p => { const y = p.y || 0; if (![...area.keys()].some(k => Math.abs(k - y) < 1.6)) area.set(y, 0.02); });
+    const out = []; [...area.entries()].filter(e => e[1] > 0.004).sort((a, b) => b[1] - a[1]).forEach(([y]) => { if (!out.some(o => Math.abs(o - y) < 1.6)) out.push(y); });
+    return out.sort((a, b) => a - b);
+  }
+  const pianoVicino = (l, y) => l.reduce((m, q, i) => Math.abs(q - y) < Math.abs(l[m] - y) ? i : m, 0);
+  function pulsantiPiani(l, mio, k) {
+    const box = $('mappa-piani'), f = JSON.stringify([l, mio, k, pianoVisto === null]); if (f === pianiFirma) return; pianiFirma = f;
+    box.hidden = $('mappa-legenda').hidden = l.length < 2; box.replaceChildren(); if (l.length < 2) return;
+    for (let i = l.length - 1; i >= 0; i--) { const b = document.createElement('button'); b.type = 'button'; b.className = i === k ? 'attivo' : ''; b.setAttribute('aria-pressed', String(i === k)); b.textContent = (i > mio ? '▲ ' : i < mio ? '▼ ' : '') + quota(l[i]) + (i === mio ? ' · tu' : ''); b.onclick = () => { pianoVisto = i === mio ? null : l[i]; disegnaMappa(); }; box.append(b); }
+  }
+  const telaPiano = document.createElement('canvas'), telaBordo = document.createElement('canvas');
+  function zonaPiano(g, W, disegna, col, tratto) {   // una zona di un altro piano: bordo pieno e tratteggio leggero, senza le giunte fra un pavimento e l'altro
+    [telaPiano, telaBordo].forEach(c => { c.width = c.height = W; });
+    const m = telaPiano.getContext('2d'), b = telaBordo.getContext('2d'); m.fillStyle = b.fillStyle = col; disegna(m);
+    for (let a = 0; a < 8; a++) b.drawImage(telaPiano, Math.cos(a * Math.PI / 4) * 3, Math.sin(a * Math.PI / 4) * 3);
+    b.globalCompositeOperation = 'destination-out'; b.drawImage(telaPiano, 0, 0);
+    m.globalCompositeOperation = 'source-in'; m.fillStyle = tratto; m.fillRect(0, 0, W, W); g.globalAlpha = 0.5; g.drawImage(telaPiano, 0, 0); g.globalAlpha = 1; g.drawImage(telaBordo, 0, 0);
+  }
+  function tratteggio(col, su) {
+    const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'); x.strokeStyle = col; x.lineWidth = 2.5; x.beginPath();
+    [-16, 0, 16].forEach(d => { if (su) { x.moveTo(d, 16); x.lineTo(d + 16, 0); } else { x.moveTo(d, 0); x.lineTo(d + 16, 16); } }); x.stroke(); return x.createPattern(c, 'repeat');
+  }
   function disegnaMappa() {
     const cv = $('mappa'); if (!cv || !mappa || $('pag-mappa').hidden) return;
     const g = cv.getContext('2d'), W = cv.width, io = (mappa.pg || []).find(p => p.id === pc) || { x: 0, z: 0, y: 0 };
     const th = (mappa.cam || [0, 0, 0])[2], fx = -Math.sin(th), fz = -Math.cos(th), rx = -fz, rz = fx, k = W / 2 * zoom;
     const P = (x, z) => { const dx = x - io.x, dz = z - io.z; return [W / 2 + (dx * rx + dz * rz) * k, W / 2 - (dx * fx + dz * fz) * k]; };
-    const vicino = y => Math.abs((y || 0) - (io.y || 0)) < 1.6;
+    const piani = pianiMappa(), mioPiano = pianoVicino(piani, io.y || 0); if (pianoVisto !== null && !piani.some(q => Math.abs(q - pianoVisto) < 0.1)) pianoVisto = null;
+    const kp = pianoVisto === null ? mioPiano : pianoVicino(piani, pianoVisto), qui = pianoVisto === null ? (io.y || 0) : piani[kp]; pulsantiPiani(piani, mioPiano, kp);
+    const vicino = y => pianoVicino(piani, y || 0) === kp || Math.abs((y || 0) - qui) < 1.6;
     g.fillStyle = '#0b0907'; g.fillRect(0, 0, W, W);
     const poli = (x0, x1, z0, z1) => { g.beginPath(); [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].forEach(([x, z], i) => { const q = P(x, z); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.closePath(); };
+    if (Math.abs(qui - (mappa.base || 0)) < 1.6) { g.fillStyle = '#1c1812'; g.fillRect(0, 0, W, W); }   // il suolo del luogo, sotto pavimenti e pedane
     g.fillStyle = '#2a241c'; (mappa.pav || []).forEach(r => { if (!vicino(r[4])) return; poli(r[0], r[1], r[2], r[3]); g.fill(); });
-    if (!(mappa.pav || []).some(r => vicino(r[4])) && Math.abs((io.y || 0) - (mappa.base || 0)) < 1.6) { g.fillStyle = '#1c1812'; g.fillRect(0, 0, W, W); }
     g.fillStyle = '#8a7a5c'; (mappa.muri || []).forEach(w => { if (!vicino(w[4] + 0.5)) return; poli(w[0], w[1], w[2], w[3]); g.fill(); });
-    (mappa.png || []).forEach(n => { if (!vicino(n.y)) return; const q = P(n.x, n.z); g.fillStyle = n.k ? '#5a2a2a' : '#e0525a'; g.beginPath(); g.arc(q[0], q[1], 9, 0, 7); g.fill(); });
-    (mappa.pg || []).forEach(p => { if (!vicino(p.y) && p.id !== pc) return; const q = P(p.x, p.z), mio = p.id === pc;
+    if (piani.length > 1) {   // gli altri piani: prima sotto, poi sopra
+      const messe = [], zone = piani.map((y, i) => ({ y, i, su: i > kp, r: (mappa.pav || []).filter(r => pianoVicino(piani, r[4]) === i && !vicino(r[4])) })).filter(z => z.i !== kp && z.r.length).sort((a, b) => a.su - b.su);
+      const poliSu = (m, r) => { m.beginPath(); [[r[0], r[2]], [r[1], r[2]], [r[1], r[3]], [r[0], r[3]]].forEach(([x, z], i) => { const q = P(x, z); i ? m.lineTo(q[0], q[1]) : m.moveTo(q[0], q[1]); }); m.closePath(); m.fill(); };
+      zone.forEach(z => zonaPiano(g, W, m => z.r.forEach(r => poliSu(m, r)), z.su ? '#ffc85a' : '#6ebeff', tratteggio(z.su ? '#ffc85a' : '#6ebeff', z.su)));
+      g.font = '600 19px Inter, sans-serif'; g.textAlign = 'center';
+      zone.forEach(z => {   // etichetta sul pavimento più grande che si vede
+        const c = z.r.map(r => ({ a: (r[1] - r[0]) * (r[3] - r[2]), q: P((r[0] + r[1]) / 2, (r[2] + r[3]) / 2) })).filter(c => c.q[0] > 60 && c.q[0] < W - 60 && c.q[1] > 50 && c.q[1] < W - 20).sort((a, b) => b.a - a.a)[0]; if (!c) return;
+        let [x, y] = c.q; while (messe.some(m => Math.abs(m[0] - x) < 110 && Math.abs(m[1] - y) < 30)) y += 30; messe.push([x, y]);
+        const t = (z.su ? '▲ ' : '▼ ') + quota(z.y), w = g.measureText(t).width / 2 + 10; g.fillStyle = 'rgba(12,10,8,.88)'; g.strokeStyle = z.su ? '#ffc85a' : '#6ebeff'; g.lineWidth = 1.5; g.beginPath(); g.rect(x - w, y - 15, w * 2, 30); g.fill(); g.stroke(); g.fillStyle = z.su ? '#ffd98a' : '#a8d8ff'; g.fillText(t, x, y + 7);
+      });
+    }
+    const altrove = y => vicino(y) ? '' : pianoVicino(piani, y || 0) > kp ? '▲ ' : '▼ ';
+    (mappa.png || []).forEach(n => { const q = P(n.x, n.z); g.globalAlpha = altrove(n.y) ? 0.4 : 1; g.fillStyle = n.k ? '#5a2a2a' : '#e0525a'; g.beginPath(); g.arc(q[0], q[1], 9, 0, 7); g.fill(); g.globalAlpha = 1; });
+    (mappa.pg || []).forEach(p => { const q = P(p.x, p.z), mio = p.id === pc, dove = altrove(p.y); g.globalAlpha = dove ? 0.55 : 1;
       g.fillStyle = p.c; g.beginPath(); g.arc(q[0], q[1], mio ? 15 : 11, 0, 7); g.fill(); g.lineWidth = mio ? 4 : 2; g.strokeStyle = mio ? '#fff' : '#000'; g.stroke();
-      g.fillStyle = '#f2e4c4'; g.font = '600 22px Inter, sans-serif'; g.textAlign = 'center'; g.fillText(mio ? 'Tu' : (p.n || '').split(' ')[0], q[0], q[1] - 20); });
+      g.fillStyle = '#f2e4c4'; g.font = '600 22px Inter, sans-serif'; g.textAlign = 'center'; g.fillText(dove + (mio ? 'Tu' : (p.n || '').split(' ')[0]), q[0], q[1] - 20); g.globalAlpha = 1; });
     g.fillStyle = '#a8987a'; g.font = '600 20px Inter, sans-serif'; g.textAlign = 'center'; g.fillText('▲ avanti', W / 2, 26);
     $('mappa-scena').textContent = scheda ? scheda.scena || '' : '';
   }
