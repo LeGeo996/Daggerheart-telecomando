@@ -48,6 +48,7 @@ dialog::backdrop{background:#000a}#d-scheda,#d-cerca{background:var(--carta);col
 #d-cerca{width:min(560px,calc(100vw - 24px));margin-top:12vh}#d-cerca input{width:100%;font-size:16px}#d-cerca div{display:grid;gap:4px;margin-top:10px}#d-cerca button{text-align:left;display:flex;justify-content:space-between;gap:10px}#d-cerca small{color:var(--tenue);font-weight:400}
 header button{white-space:nowrap;padding-inline:10px;font-size:13px}section>label.nota,.spunta+label.nota{display:block;margin-top:8px}
 @media(max-width:1500px){header #tel-breve{max-width:150px;overflow:hidden;text-overflow:ellipsis}}
+#apri{background:var(--oro);color:#1b1208;border-radius:7px;padding:7px 10px;font-size:13px;font-weight:650;text-decoration:none;white-space:nowrap}#apri:hover{background:#ecc478}
 /* la proiezione dentro la regia */
 #schermo{position:fixed;z-index:6;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#0b0908;border:1px solid var(--oro);border-radius:10px;overflow:hidden;box-shadow:0 14px 40px #000c}
 #sc-testa{display:flex;gap:5px;align-items:center;padding:4px 6px 4px 11px;background:var(--carta);cursor:move;touch-action:none;user-select:none}#sc-testa b{font:600 14px var(--serif);color:var(--oro);white-space:nowrap}#schermo button,#schermo select{min-height:28px;padding:2px 9px;font-size:12.5px}
@@ -92,7 +93,7 @@ footer{grid-column:1/4;background:var(--carta);border-radius:9px;display:flex;al
   <button id="tel-breve" title="Telefoni dei giocatori"></button>
   <button id="annulla" title="Ctrl+Z">↶ Annulla</button><button id="ripeti" title="Ctrl+Maiusc+Z">Ripeti</button>
   <button id="sc-mostra" title="La proiezione qui dentro, in un riquadro">Proiezione qui</button>
-  <button id="apri" class="primo">Seconda finestra</button>
+  <a id="apri" target="_blank" rel="opener" href="proiezione.html" title="Si apre in una nuova scheda: trascinala sul secondo schermo e premi F per lo schermo intero">Seconda finestra</a>
 </header>
 <aside id="sx" aria-label="Personaggi e scene">
   <section class="pan fisso" data-in="prep"><label class="nota" for="ambiente">Luogo</label><select id="ambiente" style="width:100%;margin-top:3px"><option value="">Arena vuota</option></select></section>
