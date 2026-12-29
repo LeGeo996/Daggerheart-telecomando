@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Nuovo VTT Daggerheart — regia</title>
+<link rel="icon" href="data:,">
+<meta name="claude:search" content="Regia di un tavolo virtuale di Daggerheart per il Game Master: prepara le scene, gestisce avversari, danni, condizioni, Paura e riflettore, collega i telefoni dei giocatori e apre una finestra di proiezione 3D per il secondo schermo. Simile a un virtual tabletop con vista del master e vista dei giocatori.">
+<style>
+:root{color-scheme:dark;--bg:#14110f;--carta:#1f1a16;--alto:#2a231d;--linea:#3a3028;--ink:#efe5d6;--tenue:#b0a18d;--oro:#e0b25a;--rosso:#d2335f;--viola:#a682ff;--serif:Georgia,"Times New Roman",serif}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;height:100vh;height:100dvh;display:grid;grid-template:auto minmax(0,1fr) auto auto/minmax(250px,300px) minmax(0,1fr) minmax(290px,350px);gap:10px;padding:0 10px 10px;overflow:hidden}
+button,select,input,textarea{font:inherit;color:var(--ink);background:var(--alto);border:1px solid #4a3e33;border-radius:7px;padding:5px 10px;min-height:34px}
+button{cursor:pointer;font-weight:500}button:hover:not(:disabled){background:#3a3028}button:disabled{opacity:.4;cursor:default}
+:is(button,select,input,textarea,summary,[tabindex]):focus-visible{outline:2px solid var(--oro);outline-offset:1px}
+button.primo{background:var(--oro);color:#1b1208;border-color:var(--oro);font-weight:650}button.primo:hover:not(:disabled){background:#ecc478}
+button.danno{background:#a8244a;border-color:#a8244a}button.danno:hover:not(:disabled){background:var(--rosso)}button.conferma{background:var(--rosso)!important;border-color:var(--rosso);color:#fff}
+button.mini{min-height:26px;min-width:28px;padding:0 7px}button.su{border-color:var(--oro);color:var(--oro)}
+h2{font:600 15px var(--serif);margin:0;color:var(--oro)}p{margin:0}.nota{font-size:12.5px;color:var(--tenue)}.err{color:#ff8a9e}
+.riga{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 0}.testa{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+input[type=number]{width:88px}label.spunta{display:inline-flex;gap:5px;align-items:center;font-size:13px;color:var(--tenue)}input[type=checkbox]{min-height:0;width:16px;height:16px;accent-color:var(--oro);margin:0}
+.pan{background:var(--carta);border-radius:9px;padding:11px 12px}
+header{grid-column:1/4;display:flex;align-items:center;gap:8px;margin:0 -10px;padding:0 14px;border-bottom:1px solid var(--linea);background:#0f0c0a}
+header h1{font:600 18px var(--serif);color:var(--oro);margin:0 10px 0 0}nav{display:flex;align-self:stretch}
+nav button{border:0;border-radius:0;background:none;color:var(--tenue);font-weight:600;padding:0 15px;min-height:52px;border-bottom:3px solid transparent;border-top:3px solid transparent}nav button:hover{background:#1c1714}nav button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--oro)}
+.sp{flex:1}#stato-salva{white-space:nowrap}
+#sx,#dx{display:flex;flex-direction:column;gap:8px;overflow:auto;scrollbar-width:thin;scrollbar-color:#4a3e33 transparent}
+/* la mappa */
+#mappa{position:relative;border-radius:9px;overflow:hidden;background:#0a0705}#pianta{display:block;width:100%;height:100%;touch-action:none}
+#piani{position:absolute;left:10px;top:10px;display:grid;gap:4px}#piani button{background:#14110fe6;text-align:left;display:flex;flex-direction:column;line-height:1.15;padding:4px 10px;font-weight:600;font-size:13px}#piani .scelto{background:var(--oro);color:#1a1208}#piani small{font-weight:400;font-size:11px}
+#attrezzi{position:absolute;right:10px;top:10px;display:flex;gap:5px}#attrezzi button{background:#14110fe6;font-weight:600;font-size:13px}#attrezzi button[aria-pressed=true]{border-color:var(--oro);color:var(--oro)}
+#mira{position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:min(620px,calc(100% - 20px));background:#1f1a16f7;border:1px solid var(--oro);border-radius:10px;padding:10px 12px;z-index:4;box-shadow:0 10px 30px #000a}#mira .lista{max-height:180px;overflow:auto}
+#mira button small{color:var(--tenue);font-weight:400;margin-left:6px}
+#notizie{position:absolute;left:10px;bottom:10px;display:grid;gap:6px;max-width:min(430px,calc(100% - 20px));z-index:3}
+.notizia{background:#1f1a16f2;border:1px solid var(--linea);border-left:3px solid var(--oro);border-radius:8px;padding:7px 10px;display:flex;gap:6px 8px;align-items:center;flex-wrap:wrap}.notizia.errore{border-left-color:var(--rosso)}.notizia span{flex:1 1 150px}.notizia button{min-height:28px;padding:2px 9px;font-size:13px}
+#menu{position:absolute;width:300px;max-height:calc(100% - 16px);overflow:auto;background:#1f1a16fa;border:1px solid #5a4a38;border-radius:11px;padding:11px 12px;box-shadow:0 14px 40px #000c;z-index:3;scrollbar-width:thin}
+#menu .cima{display:flex;gap:6px;align-items:center}#menu .nome{flex:1;font:600 16px var(--serif);background:none;border-color:transparent;padding:2px 6px;margin-left:-7px;min-height:30px}#menu .nome:is(:hover,:focus){border-color:#4a3e33;background:#14110f}#menu .chiudi{min-height:28px;padding:0 9px}
+#menu details p{margin:4px 0;font-size:13px}#menu summary{cursor:pointer;color:var(--oro);font-size:13px;margin-top:8px}
+h3{font:600 14px var(--serif);color:var(--oro);margin:12px 0 0}#guida[aria-pressed=true]{border-color:var(--oro);color:var(--oro)}#attrezzi{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 130px)}
+#st-barra{position:absolute;right:10px;top:54px;display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;background:#1f1a16f2;border:1px solid var(--linea);border-radius:9px;padding:6px;max-width:calc(100% - 130px);z-index:2}#st-barra button{min-height:30px;padding:2px 10px;font-size:13px}[aria-pressed=true]:is(#st-barra *,#tempo-tipi *,header *){border-color:var(--oro);color:var(--oro)}
+.valore{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px;align-items:center;margin-top:4px;font-size:13px}.valore>b{min-width:26px;text-align:center}.valore input{width:62px;min-height:28px;text-align:center}
+.mossa{border-top:1px solid var(--linea);padding:7px 0}.mossa .testa{margin:0;justify-content:flex-start}.mossa .testa button{margin-left:auto}.mossa.paura b{color:#d3bcff}#scheda-luogo{display:grid;gap:6px;margin-top:6px}details>summary{cursor:pointer;color:var(--oro);font-size:13px;margin-top:6px}
+body.largo{grid-template-columns:minmax(0,1fr)}body.largo :is(#sx,#dx){display:none}body.largo :is(header,footer,#banda,#partita,#mappa){grid-column:1}
+dialog::backdrop{background:#000a}#d-scheda,#d-cerca{background:var(--carta);color:var(--ink);border:1px solid var(--linea);border-radius:12px;padding:16px}#d-scheda{width:min(1120px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}#d-scheda>.testa{position:sticky;top:-16px;background:var(--carta);padding:8px 0;z-index:1}
+.scheda-grande{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px;align-items:start}.scheda-grande h3{margin:0 0 6px}.scheda-grande label{display:grid;gap:3px;margin-top:8px}.scheda-grande :is(label input:not([type=checkbox]),label select,textarea){width:100%}.scheda-grande textarea{min-height:76px;resize:vertical}
+.voce-zaino{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto;gap:6px;align-items:center;border-top:1px solid var(--linea);padding:6px 0}.voce-zaino .nota{display:block}.carta{border:1px solid var(--d);border-radius:9px;padding:8px 10px;margin-top:8px;font-size:13px}.carta.spesa{opacity:.55}.carta .testa{margin:0 0 4px}.modulo{background:var(--alto);border-radius:8px;padding:8px 10px;margin:6px 0}
+#d-cerca{width:min(560px,calc(100vw - 24px));margin-top:12vh}#d-cerca input{width:100%;font-size:16px}#d-cerca div{display:grid;gap:4px;margin-top:10px}#d-cerca button{text-align:left;display:flex;justify-content:space-between;gap:10px}#d-cerca small{color:var(--tenue);font-weight:400}
+header button{white-space:nowrap;padding-inline:10px;font-size:13px}section>label.nota,.spunta+label.nota{display:block;margin-top:8px}
+@media(max-width:1500px){header #tel-breve{max-width:150px;overflow:hidden;text-overflow:ellipsis}}
+/* la proiezione dentro la regia */
+#schermo{position:fixed;z-index:6;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#0b0908;border:1px solid var(--oro);border-radius:10px;overflow:hidden;box-shadow:0 14px 40px #000c}
+#sc-testa{display:flex;gap:5px;align-items:center;padding:4px 6px 4px 11px;background:var(--carta);cursor:move;touch-action:none;user-select:none}#sc-testa b{font:600 14px var(--serif);color:var(--oro);white-space:nowrap}#schermo button,#schermo select{min-height:28px;padding:2px 9px;font-size:12.5px}
+#sc-solotu{position:absolute;z-index:1;left:8px;top:8px;background:#0b0908e6;border:1px solid var(--oro);color:var(--oro);border-radius:6px;padding:3px 9px;font-size:12.5px;pointer-events:none}#schermo.chiusi #sc-comandi{display:none}#schermo.icona{grid-template-rows:auto}#schermo.icona :is(#sc-corpo,#sc-comandi,#sc-angolo,#sc-altro,#sc-mappa,#sc-pieno){display:none}#schermo.icona #sc-testa{cursor:default}#sc-corpo{position:relative;background:#050506}#sc-corpo iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#schermo.mosso iframe{pointer-events:none}
+#sc-comandi{display:flex;flex-wrap:wrap;gap:5px;padding:5px 22px 6px 6px;background:var(--carta)}#schermo [aria-pressed=true]{border-color:var(--oro);color:var(--oro)}#sc-mostra[aria-pressed=true]{border-color:var(--oro);color:var(--oro)}
+#sc-angolo{position:absolute;right:0;bottom:0;width:22px;height:22px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,var(--oro) 50% 58%,transparent 58% 70%,var(--oro) 70% 78%,transparent 78%)}
+/* schede */
+.scheda{background:var(--carta);border:1px solid transparent;border-radius:9px;padding:8px 10px;cursor:pointer}.scheda:hover{border-color:#4a3e33}.scheda.scelto{border-color:var(--oro);background:#29211a;cursor:default}.scheda.avv.scelto{border-color:#efe5d6}.scheda.giu{opacity:.55}.scheda.assente{opacity:.55}
+.capo{display:grid;grid-template-columns:44px minmax(0,1fr);gap:2px 10px;align-items:start}.faccia{width:44px;height:44px;border-radius:50%;border:2.5px solid var(--k);background:var(--alto) center/cover;display:grid;place-items:center;font-weight:700;font-size:14px}
+.capo b.n{font:600 15px var(--serif);display:flex;justify-content:space-between;gap:6px;align-items:baseline;overflow-wrap:anywhere}.capo b.n i{font:600 11.5px system-ui,sans-serif;color:var(--oro);white-space:nowrap}
+.caselle{display:flex;gap:3px;align-items:center;font-size:12px;color:var(--tenue);min-height:18px}.caselle span{width:58px;flex:none}.caselle i{width:12px;height:9px;border-radius:2.5px;border:1px solid var(--q);background:var(--q);flex:none}.caselle i.x{background:none;opacity:.5}.caselle b{margin-left:4px;color:var(--ink);font-weight:600}.caselle .pm{margin-left:auto;display:flex;gap:3px}
+.pf{--q:#e0607e}.st{--q:#9a8cff}.sp2{--q:#e0b25a}.ar{--q:#8fb4c9}
+.etichette{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.etichette span{font-size:11.5px;font-weight:600;border:1px solid;border-radius:20px;padding:0 8px}.Vulnerable{color:#ff9a70}.Restrained{color:#9be06a}.Hidden{color:#9fb4ff}.altra{color:var(--oro)}
+.cond button{min-height:28px;padding:2px 9px;border-radius:20px;font-size:12.5px}.cond button.su{font-weight:600;background:#14110f;border-color:currentColor}.cond button:not(.su){color:var(--ink)}.cond button.su.Vulnerable{color:#ff9a70}.cond button.su.Restrained{color:#9be06a}.cond button.su.Hidden{color:#9fb4ff}
+.cond input{width:82px;min-height:28px;padding:2px 9px;font-size:12.5px;color:var(--ink)}.previsione{color:#f0a6b8;flex-basis:100%}.cresce{border-top:1px solid var(--linea);margin-top:8px;padding-top:2px}
+/* scene pronte e ricerca */
+.scena{background:var(--carta);border:1px solid transparent;border-radius:9px;overflow:hidden;flex:none}.scena:hover{border-color:#4a3e33}.scena canvas{display:block;width:100%;aspect-ratio:3/1;cursor:pointer}.scena .sotto{padding:7px 10px 9px}.scena b{font:600 14.5px var(--serif);display:block;overflow-wrap:anywhere}
+#risultati{overflow:auto;flex:1 1 180px;min-height:150px;scrollbar-width:thin}.voce{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:9px;align-items:center;padding:6px 0;border-top:1px solid var(--linea);cursor:grab}.voce .faccia{width:34px;height:34px;font-size:12px}.voce small{display:block;color:var(--tenue)}.voce button{min-height:30px;padding:3px 10px}
+.generi button{min-height:28px;padding:2px 10px;font-size:13px}.generi [aria-pressed=true]{background:var(--oro);color:#1b1208;border-color:var(--oro)}
+#dx .fisso{flex:0 0 auto}#dx .pieno{display:flex;flex-direction:column;flex:1 0 auto}
+.porta-riga{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-top:5px}
+#registro{list-style:none;margin:0;padding:0;font-size:12.5px;color:var(--tenue);display:grid;gap:4px;max-height:170px;overflow:auto;scrollbar-width:thin}#registro .err{color:#ff8a9e}
+details.pan>summary{cursor:pointer;font:600 15px var(--serif);color:var(--oro)}
+/* banda e piede */
+#banda{grid-column:1/4;background:#3a2a10;border:1px solid var(--oro);border-radius:9px;padding:7px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+footer{grid-column:1/4;background:var(--carta);border-radius:9px;display:flex;align-items:center;gap:8px 12px;padding:9px 14px;flex-wrap:wrap}#paura-t{font:600 17px var(--serif);color:var(--viola)}#fiamme{display:flex;gap:4px}#fiamme i{width:16px;height:16px;border-radius:50%;border:2px solid var(--viola)}#fiamme i.s{background:var(--viola);box-shadow:0 0 9px #9a6bff88}
+#coda{display:flex;gap:5px}#coda button{min-height:28px;padding:2px 9px;font-size:13px;border-color:var(--oro)}.conto{display:flex;gap:6px;align-items:center}
+/* scheda Partita */
+#partita{grid-column:1/4;grid-row:2;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:10px;align-content:start}body:not([data-modo=partita]) #partita{display:none}body[data-modo=partita] :is(#sx,#mappa,#dx){display:none}
+.salvata,.tel{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;padding:7px 0;border-top:1px solid var(--linea)}.salvata b,.tel b{display:block;overflow-wrap:anywhere}.punto{display:inline-block;width:9px;height:9px;border-radius:50%;background:#6b6156;margin-right:6px}.punto.ok{background:#7fd18a}.punto.ko{background:var(--rosso)}.punto.mezzo{background:var(--oro)}
+.codice{font:700 20px ui-monospace,Consolas,monospace;letter-spacing:.06em;color:var(--oro);overflow-wrap:anywhere}#lettera{width:100%;min-height:74px;resize:vertical}
+@media(max-width:1000px){body{height:auto;overflow:visible;grid-template:none/minmax(0,1fr)}header,#banda,footer,#partita{grid-column:1;grid-row:auto}header{flex-wrap:wrap;padding-bottom:8px}nav{overflow-x:auto;flex-basis:100%;order:9}#sx,#dx{overflow:visible}#mappa{height:62vh;order:-1}header{order:-3}#banda{order:-2}footer{position:sticky;bottom:0;box-shadow:0 -6px 20px #000a}#attrezzi{top:auto;bottom:10px}#mira{top:4px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body data-modo="scontro">
+<header>
+  <h1>Regia</h1>
+  <nav role="tablist" aria-label="Schede della regia"><button role="tab" data-vai="prep">Preparazione</button><button role="tab" data-vai="scontro">Combattimento</button><button role="tab" data-vai="narra">Narrazione</button><button role="tab" data-vai="partita">Partita</button></nav>
+  <span class="sp"></span><span id="stato-salva" class="nota" role="status"></span>
+  <button id="cerca-tutto" title="Cerca qualunque comando, luogo, evento o pedina (Ctrl+K)">Cerca</button><button id="pannelli" title="Nascondi o mostra i pannelli (tasto \)">Pannelli</button>
+  <button id="tel-breve" title="Telefoni dei giocatori"></button>
+  <button id="annulla" title="Ctrl+Z">↶ Annulla</button><button id="ripeti" title="Ctrl+Maiusc+Z">Ripeti</button>
+  <button id="sc-mostra" title="La proiezione qui dentro, in un riquadro">Proiezione qui</button>
+  <button id="apri" class="primo">Seconda finestra</button>
+</header>
+<aside id="sx" aria-label="Personaggi e scene">
+  <section class="pan fisso" data-in="prep"><label class="nota" for="ambiente">Luogo</label><select id="ambiente" style="width:100%;margin-top:3px"><option value="">Arena vuota</option></select></section>
+  <section class="pan fisso" data-in="prep"><div class="testa" style="margin:0"><h2>Scene pronte</h2></div><div class="riga"><input type="text" id="scena-nome" placeholder="Nome della scena" maxlength="60" style="flex:1" aria-label="Nome della scena"><button id="scena-salva">Salva questa</button></div></section>
+  <div id="scene" data-in="prep" style="display:contents"></div>
+  <div id="pg" data-in="scontro narra" style="display:contents"></div>
+</aside>
+<section id="mappa" aria-label="Mappa della scena">
+  <canvas id="pianta" aria-label="Pianta della scena: trascina le pedine per spostarle, cliccale per i comandi"></canvas>
+  <div id="piani" role="group" aria-label="Piano da mostrare" hidden></div>
+  <div id="attrezzi"><button id="guida" title="Acceso: scorrendo o ingrandendo la mappa i giocatori vedono la stessa zona. Spento: puoi guardarti intorno senza che lo vedano">Guida la proiezione</button><button id="mostra-porte" data-in="prep" aria-pressed="true">Porte</button><button id="mostra-oggetti" data-in="prep" title="Oggetti di scena da spostare, girare e nascondere">Oggetti</button><button id="st-misura" title="Righello, aree e coni">Misura</button><button id="st-portate" title="Anelli di portata attorno alla pedina scelta: solo per te, poi per tutti">Portate</button><button id="st-nebbia" title="Nebbia di guerra">Nebbia</button><button id="inquadra-pianta">Inquadra tutti</button></div>
+  <div id="st-barra" hidden></div><div id="mira" hidden></div><div id="notizie" role="status"></div><div id="menu" role="dialog" aria-label="Comandi della pedina" hidden></div>
+</section>
+<aside id="dx" aria-label="Avversari e strumenti">
+  <section class="pan pieno" data-in="scontro"><div class="testa"><h2>Avversari</h2><span class="nota" id="conta-avv"></span></div><div id="avversari" style="display:grid;gap:7px"></div><div class="riga"><button id="vai-cerca" style="flex:1">+ Aggiungi avversario</button><button id="mostra-tutti" hidden>Mostra tutti</button><button id="nascondi-tutti" hidden>Nascondi tutti</button><button id="togli-caduti" hidden>Togli gli sconfitti</button></div></section>
+  <section class="pan pieno" data-in="prep"><h2 style="margin-bottom:8px">Aggiungi alla scena</h2><input type="search" id="cerca" placeholder="Cerca guardia, oste, barile…" aria-label="Cerca avversari, PNG e oggetti">
+    <div class="riga generi" id="generi"><button data-g="" aria-pressed="true">Tutto</button><button data-g="avv">Avversari</button><button data-g="png">PNG</button><button data-g="ogg">Oggetti</button></div>
+    <div class="riga"><label class="nota">Quanti <input type="number" id="quanti" min="1" max="8" value="1" style="width:56px"></label><label class="spunta"><input type="checkbox" id="nascosti"> non ancora in vista</label></div>
+    <div id="risultati" style="margin-top:8px"></div></section>
+  <details class="pan fisso" data-in="prep"><summary>PNG su misura</summary><div class="riga"><select id="png-razza" aria-label="Razza" style="flex:1"></select><select id="png-var" aria-label="Variante" style="flex:1"></select></div><div class="riga"><select id="png-vest" aria-label="Vestiti" style="flex:1"></select><select id="png-arma" aria-label="Arma" style="flex:1"></select></div><div class="riga"><input type="text" id="png-nome" placeholder="Nome (es. Mercante)" style="flex:1" aria-label="Nome del PNG"><button id="png-crea">Metti in scena</button></div></details>
+  <details class="pan fisso" data-in="prep" id="sez-porte"><summary>Porte e piattaforme</summary><div id="porte"></div></details>
+  <details class="pan fisso" data-in="narra" open><summary>Scheda del luogo</summary><div id="scheda-luogo"></div></details>
+  <section class="pan fisso" data-in="narra"><h2>Eventi di scena</h2><div id="eventi-scena"></div></section>
+  <section class="pan fisso" data-in="narra"><h2>Conti alla rovescia</h2><div id="conti"></div><div class="riga"><input type="text" id="conto-nome" placeholder="Il rituale" maxlength="40" style="flex:1" aria-label="Nome del conto"><input type="number" id="conto-val" min="1" max="20" value="4" style="width:58px" aria-label="Da quanto parte"></div><div class="riga"><select id="conto-modo" aria-label="Come avanza"></select><select id="conto-ciclo" aria-label="A zero"></select></div><div class="riga"><button id="nuovoconto">Aggiungi</button><button id="conto-coppia" title="Un progresso e una conseguenza che avanzano sugli stessi tiri">Coppia collegata</button></div><label class="spunta" style="margin-top:6px"><input type="checkbox" id="conto-vis" checked> visibile ai giocatori</label><h3>Esito dell'ultimo tiro</h3><div class="riga" id="esiti"></div><label class="spunta"><input type="checkbox" id="esito-applica" checked> dà anche Speranza al PG scelto, o Paura a te</label></section>
+  <section class="pan fisso" data-in="narra"><h2>Ora, tempo e suoni</h2><div class="riga"><label class="nota">Ora <select id="tempo-ora"></select></label></div><div class="riga" id="tempo-tipi"></div><label class="nota">Forza del tempo<input type="range" id="tempo-forza" min="0" max="100" value="60" style="width:100%"></label><p class="nota" id="tempo-nota"></p><label class="spunta"><input type="checkbox" id="amb-suoni"> Suoni d'ambiente del luogo</label><label class="nota">Volume<input type="range" id="amb-volume" min="0" max="100" value="70" style="width:100%"></label></section>
+  <section class="pan fisso" data-in="narra"><h2>Messaggio privato</h2><div class="riga" id="a-chi"></div><textarea id="lettera" placeholder="Un indizio, una visione, un sussurro che solo lui sente…" aria-label="Testo del messaggio" style="margin-top:6px"></textarea><div class="riga"><label class="nota" style="flex:1">Immagine <input type="file" id="lettera-img" accept="image/*" style="width:100%"></label><button id="lettera-invia" class="primo">Invia</button></div><p class="nota" id="lettera-stato"></p></section>
+  <section class="pan fisso" data-in="narra"><h2>Telecamera e atmosfera</h2><div class="riga"><button data-posa="tavolo">Tavolo</button><button data-posa="vicino">Vicino</button><button data-posa="alto">Dall'alto</button><button id="guarda-pg">Sui PG</button></div><div class="riga"><button id="fulmine">Fulmine</button><button id="riposo">Riposo</button><button id="sessione">Nuova sessione</button></div><label class="nota">Luminosità della proiezione<input type="range" id="luce" min="60" max="220" value="100" style="width:100%"></label><label class="nota" style="display:block;margin-top:8px">Sfarfallio delle luci<input type="range" id="sfarfallio" min="0" max="100" value="25" style="width:100%;padding:0"></label><label class="spunta"><input type="checkbox" id="suoni" checked> Suoni su questo computer</label></section>
+  <section class="pan fisso" data-in="scontro narra"><h2 style="margin-bottom:7px">Ultime mosse</h2><ul id="registro"></ul></section>
+</aside>
+<main id="partita">
+  <section class="pan" id="sez-telefoni"><div class="testa"><h2>Telefoni dei giocatori</h2><span id="tel-stato" class="nota"></span></div><div id="telefoni"></div></section>
+  <section class="pan"><h2>Salvataggi</h2><p class="nota" style="margin:6px 0 0">La partita si salva da sola in questo browser. Il file sul computer è la copia più sicura.</p><div class="riga"><button id="salva-file" class="primo">Salva su file</button><label class="nota">Carica da un file (anche della v0.124) <input type="file" id="file" accept=".json,application/json" style="width:100%"></label></div><div class="riga"><input type="text" id="nome-copia" placeholder="Nome della copia" maxlength="50" style="flex:1" aria-label="Nome della copia"><button id="salva-copia">Salva una copia</button></div><div id="salvate" style="margin-top:8px"></div><div class="riga"><button id="nuova">Nuova partita</button></div></section>
+  <section class="pan"><h2>Chi c'è stasera</h2><div id="presenze"></div><label class="spunta" style="margin-top:8px"><input type="checkbox" id="passi" checked> Avvisa quando un PG si sposta oltre Vicino in combattimento</label><div class="riga"><button id="tester" title="Un personaggio finto per provare l'app dei telefoni">Fai apparire MASTER TESTER</button></div><details><summary>Crediti e licenze</summary><p class="nota">Include materiali del Daggerheart System Reference Document 1.0, © Critical Role, LLC., usati secondo la Darrington Press Community Gaming License (DPCGL), tradotti e adattati. Informazioni: https://www.daggerheart.com. Progetto amatoriale, non affiliato a Darrington Press o Critical Role. Corpi e vestiti: Quaternius (CC0). Armi e oggetti: Kay Lousberg, KayKit (CC0). Grafica 3D: three.js (MIT).</p></details></section>
+  <section class="pan"><h2>Proiezione</h2><div class="riga"><label class="nota">Qualità <select id="qualita"><option value="auto">Automatica</option><option value="alta">Alta</option><option value="media">Media</option><option value="bassa">Bassa</option></select></label></div><div class="riga"><label class="spunta"><input type="checkbox" id="fascia"> Fascia con riflettore e Paura</label></div><div class="riga"><label class="spunta"><input type="checkbox" id="miniatura"> Effetto miniatura</label></div><div class="riga"><label class="spunta"><input type="checkbox" id="gr-bagliore" checked> Bagliore delle luci</label><label class="spunta"><input type="checkbox" id="gr-ombre"> Ombre di contatto (più lente)</label></div><div class="riga"><label class="nota">Pittura delle pedine <select id="gr-pittura"><option value="realistico">Realistica</option><option value="marcato">Marcata</option><option value="spento">Spenta</option></select></label></div><p class="nota" style="margin-top:8px">Nella proiezione: trascina per ruotare, tasto destro per spostare, rotella per avvicinare, F per lo schermo intero.</p></section>
+</main>
+<div id="banda" hidden><b>Stai preparando di nascosto.</b><span class="nota" style="flex:1">I giocatori vedono ancora la scena di prima, sulla proiezione e sulla mappa dei telefoni.</span><button id="mostra-scena" class="primo">Mostra la scena</button></div>
+<footer>
+  <span id="paura-t">Paura 0</span><span id="fiamme" aria-hidden="true"></span><button id="meno" aria-label="Togli 1 Paura">−</button><button id="piu" aria-label="Aggiungi 1 Paura">+</button>
+  <span class="sp"></span><span id="conti-brevi" style="display:contents"></span><span class="nota">Riflettore: <b id="su" style="color:var(--ink)">—</b></span><span id="coda"></span><button id="gm">Passa al GM</button><button id="prossimo" class="primo">Prossimo</button><button id="scena" title="Azzera i conteggi del riflettore">Nuova scena</button><button id="nascosto" data-in="prep narra">Prepara di nascosto</button>
+</footer>
+<section id="schermo" aria-label="Proiezione" hidden>
+  <div id="sc-testa"><b>Proiezione</b><span class="sp"></span><button id="sc-altro" title="Trasparenza, piani, telecamera…">Comandi</button><button id="sc-mappa" title="Al posto della mappa">Grande</button><button id="sc-pieno" title="Tutta la finestra (Esc per tornare)">Intero</button><button id="sc-icona" title="Riduci a icona">–</button><button id="sc-chiudi" aria-label="Chiudi la proiezione">✕</button></div>
+  <div id="sc-corpo"><span id="sc-solotu" hidden></span></div>
+  <div id="sc-comandi"><select id="sc-piano" aria-label="Piani da mostrare" title="Taglia i piani sopra quello scelto (solo per te)"></select><button id="sc-trasp" title="Tetti e muri che coprono le pedine diventano trasparenti, anche per i giocatori">Trasparenza</button><button id="sc-giocatori" title="Mostra solo quello che vedono i giocatori">Vista giocatori</button><button id="sc-libera" title="Muovi la tua vista senza muovere quella dei giocatori">Telecamera libera</button><button id="sc-porta" class="primo" title="La vista dei giocatori va dove stai guardando tu">Porta qui i giocatori</button><button id="sc-inquadra" title="Centra la pedina scelta">Inquadra</button><button id="sc-segui" title="La vista segue la pedina scelta">Segui</button><button id="sc-muri" title="Trascinando nella scena 3D le pedine si fermano contro muri e porte chiuse">Muri solidi</button></div>
+  <div id="sc-angolo" title="Trascina per ingrandire"></div>
+</section>
+<dialog id="d-scheda" aria-label="Scheda del personaggio"></dialog>
+<dialog id="d-cerca" aria-label="Cerca un comando"><input type="search" placeholder="Scrivi un comando, un luogo, un nome…" aria-label="Cerca"><div></div></dialog>
+<dialog id="d-proiezione" aria-labelledby="dp-t" style="max-width:460px;background:var(--carta);color:var(--ink);border:1px solid var(--linea);border-radius:12px;padding:20px">
+  <h2 id="dp-t" style="margin:0 0 8px">Apri la proiezione in un'altra scheda</h2>
+  <p id="dp-testo" style="margin:0 0 12px">Qui il browser non lascia aprire la finestra da sola. Premi il link: la proiezione si apre in una nuova scheda dello stesso browser. Trascinala sul secondo schermo e premi F per lo schermo intero. Questa scheda deve restare aperta.</p>
+  <p style="margin:0 0 14px"><a id="dp-link" target="_blank" rel="noopener" style="color:var(--oro);font-weight:600;font-size:16px;overflow-wrap:anywhere"></a></p>
+  <div class="riga"><button id="dp-copia">Copia l'indirizzo</button><button id="dp-chiudi" class="primo">Chiudi</button></div>
+</dialog>
+<script id="avvio">
+// Lo stesso indirizzo serve due pagine: con #proiezione in fondo è la proiezione, altrimenti la regia.
+{
+  const carica = f => { const s = document.createElement('script'); s.src = f; s.async = false; document.body.append(s); };
+  if (location.hash === '#proiezione') {
+    document.title = 'Proiezione — Daggerheart'; document.querySelectorAll('head style').forEach(s => { if (s.textContent.includes('--carta')) s.remove(); });
+    const st = document.createElement('style'); st.textContent = 'html,body{margin:0;height:100%;background:#050506;overflow:hidden}#tela{display:block;width:100vw;height:100vh}#avviso{position:fixed;inset:auto 0 45% 0;text-align:center;color:#c9bba6;font:20px Georgia,serif}'; document.head.append(st);
+    document.body.innerHTML = '<canvas id="tela"></canvas><div id="avviso">Aspetto la regia… Deve essere aperta in un\'altra scheda di questo browser.</div>';
+    carica('vendor/three-r186.js'); carica('js/proiezione.js');
+  } else {
+    addEventListener('hashchange', () => { if (location.hash === '#proiezione') location.reload(); });
+    carica('js/regia.js');
+  }
+}
+</script>
+</body>
+</html>
