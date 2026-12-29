@@ -49,6 +49,10 @@ dialog::backdrop{background:#000a}#d-scheda,#d-cerca{background:var(--carta);col
 header button{white-space:nowrap;padding-inline:10px;font-size:13px}section>label.nota,.spunta+label.nota{display:block;margin-top:8px}
 @media(max-width:1500px){header #tel-breve{max-width:150px;overflow:hidden;text-overflow:ellipsis}}
 #apri{background:var(--oro);color:#1b1208;border-radius:7px;padding:7px 10px;font-size:13px;font-weight:650;text-decoration:none;white-space:nowrap}#apri:hover{background:#ecc478}
+.turni{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:7px;padding:0 5px;border-radius:10px;border:1px solid var(--linea);font:600 12px system-ui,sans-serif;color:var(--tenue);vertical-align:2px}.turni.indietro{border-color:var(--oro);color:var(--oro);background:#e0b05622}
+#budget{font-size:13px;border-left:3px solid #7ddc9a;padding:4px 9px;margin-bottom:8px;background:#ffffff08;border-radius:0 6px 6px 0}#budget.t0{border-color:#7aa8c9}#budget.t1{border-color:#7ddc9a}#budget.t2{border-color:var(--oro)}#budget.t3{border-color:#f08a3c}#budget.t4{border-color:var(--rosso)}
+#consiglio{flex:1 1 200px;max-width:420px;display:flex;align-items:center;gap:6px;font-size:13px;border:1px solid #6b4fa8;border-radius:8px;padding:3px 5px 3px 10px;background:#2a1f42}#consiglio .cosa{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#consiglio b{color:#d3bcff}
+#punto{position:absolute;z-index:3;background:#1f1a16f7;border:1px solid #7ee8ff;border-radius:10px;padding:9px 10px;display:grid;gap:8px;min-width:190px;box-shadow:0 8px 24px #000a}#punto .testa{margin:0}
 /* la proiezione dentro la regia */
 #schermo{position:fixed;z-index:6;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#0b0908;border:1px solid var(--oro);border-radius:10px;overflow:hidden;box-shadow:0 14px 40px #000c}
 #sc-testa{display:flex;gap:5px;align-items:center;padding:4px 6px 4px 11px;background:var(--carta);cursor:move;touch-action:none;user-select:none}#sc-testa b{font:600 14px var(--serif);color:var(--oro);white-space:nowrap}#schermo button,#schermo select{min-height:28px;padding:2px 9px;font-size:12.5px}
@@ -105,10 +109,10 @@ footer{grid-column:1/4;background:var(--carta);border-radius:9px;display:flex;al
   <canvas id="pianta" aria-label="Pianta della scena: trascina le pedine per spostarle, cliccale per i comandi"></canvas>
   <div id="piani" role="group" aria-label="Piano da mostrare" hidden></div>
   <div id="attrezzi"><button id="guida" title="Acceso: scorrendo o ingrandendo la mappa i giocatori vedono la stessa zona. Spento: puoi guardarti intorno senza che lo vedano">Guida la proiezione</button><button id="mostra-porte" data-in="prep" aria-pressed="true">Porte</button><button id="mostra-oggetti" data-in="prep" title="Oggetti di scena da spostare, girare e nascondere">Oggetti</button><button id="st-misura" title="Righello, aree e coni">Misura</button><button id="st-portate" title="Anelli di portata attorno alla pedina scelta: solo per te, poi per tutti">Portate</button><button id="st-nebbia" title="Nebbia di guerra">Nebbia</button><button id="inquadra-pianta">Inquadra tutti</button></div>
-  <div id="st-barra" hidden></div><div id="mira" hidden></div><div id="notizie" role="status"></div><div id="menu" role="dialog" aria-label="Comandi della pedina" hidden></div>
+  <div id="st-barra" hidden></div><div id="punto" hidden></div><div id="mira" hidden></div><div id="notizie" role="status"></div><div id="menu" role="dialog" aria-label="Comandi della pedina" hidden></div>
 </section>
 <aside id="dx" aria-label="Avversari e strumenti">
-  <section class="pan pieno" data-in="scontro"><div class="testa"><h2>Avversari</h2><span class="nota" id="conta-avv"></span></div><div id="avversari" style="display:grid;gap:7px"></div><div class="riga"><button id="vai-cerca" style="flex:1">+ Aggiungi avversario</button><button id="mostra-tutti" hidden>Mostra tutti</button><button id="nascondi-tutti" hidden>Nascondi tutti</button><button id="togli-caduti" hidden>Togli gli sconfitti</button></div></section>
+  <section class="pan pieno" data-in="scontro"><div class="testa"><h2>Avversari</h2><span class="nota" id="conta-avv"></span></div><div id="budget" hidden></div><div id="avversari" style="display:grid;gap:7px"></div><div class="riga"><button id="vai-cerca" style="flex:1">+ Aggiungi avversario</button><button id="mostra-tutti" hidden>Mostra tutti</button><button id="nascondi-tutti" hidden>Nascondi tutti</button><button id="togli-caduti" hidden>Togli gli sconfitti</button></div></section>
   <section class="pan pieno" data-in="prep"><h2 style="margin-bottom:8px">Aggiungi alla scena</h2><input type="search" id="cerca" placeholder="Cerca guardia, oste, barile…" aria-label="Cerca avversari, PNG e oggetti">
     <div class="riga generi" id="generi"><button data-g="" aria-pressed="true">Tutto</button><button data-g="avv">Avversari</button><button data-g="png">PNG</button><button data-g="ogg">Oggetti</button></div>
     <div class="riga"><label class="nota">Quanti <input type="number" id="quanti" min="1" max="8" value="1" style="width:56px"></label><label class="spunta"><input type="checkbox" id="nascosti"> non ancora in vista</label></div>
@@ -131,7 +135,7 @@ footer{grid-column:1/4;background:var(--carta);border-radius:9px;display:flex;al
 </main>
 <div id="banda" hidden><b>Stai preparando di nascosto.</b><span class="nota" style="flex:1">I giocatori vedono ancora la scena di prima, sulla proiezione e sulla mappa dei telefoni.</span><button id="mostra-scena" class="primo">Mostra la scena</button></div>
 <footer>
-  <span id="paura-t">Paura 0</span><span id="fiamme" aria-hidden="true"></span><button id="meno" aria-label="Togli 1 Paura">−</button><button id="piu" aria-label="Aggiungi 1 Paura">+</button>
+  <span id="paura-t">Paura 0</span><span id="fiamme" aria-hidden="true"></span><button id="meno" aria-label="Togli 1 Paura">−</button><button id="piu" aria-label="Aggiungi 1 Paura">+</button><span id="consiglio" hidden></span>
   <span class="sp"></span><span id="conti-brevi" style="display:contents"></span><span class="nota">Riflettore: <b id="su" style="color:var(--ink)">—</b></span><span id="coda"></span><button id="gm">Passa al GM</button><button id="prossimo" class="primo">Prossimo</button><button id="scena" title="Azzera i conteggi del riflettore">Nuova scena</button><button id="nascosto" data-in="prep narra">Prepara di nascosto</button>
 </footer>
 <section id="schermo" aria-label="Proiezione" hidden>
